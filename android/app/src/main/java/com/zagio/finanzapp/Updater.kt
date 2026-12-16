@@ -7,7 +7,7 @@ import java.net.URL
 
 /** Consulta la última Release de GitHub y descarga su APK. */
 object Updater {
-    private const val REPO = "Zagio92/Control-Financiero"
+    private const val REPO = "marshall002/control-financiero"
     private const val API = "https://api.github.com/repos/$REPO/releases/latest"
 
     data class Release(val code: Int, val name: String, val notes: String, val apkUrl: String)

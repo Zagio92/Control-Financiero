@@ -2,6 +2,8 @@
 
 App personal de control financiero: movimientos, gastos fijos, presupuesto, ahorro y deudas.
 
+> Versión adaptada para Perú: soles (S/), formato `es-PE`, categorías y cuentas locales (BCP, Interbank, BBVA, Yape, Plin…). Basada en [Zagio92/Control-Financiero](https://github.com/Zagio92/Control-Financiero), creada por Zagio.
+
 Es una aplicación web instalable (PWA): funciona en el navegador del móvil, se puede añadir a la pantalla de inicio y se usa sin conexión. Los datos se guardan solo en el dispositivo; este repositorio contiene únicamente el código.
 
 ## Estructura
@@ -22,7 +24,7 @@ Los archivos de la app tienen que quedarse en la raíz del repositorio para que 
 
 1. El repositorio debe ser **público** para usar GitHub Pages gratis.
 2. Ve a *Settings › Pages*. En *Build and deployment* elige *Deploy from a branch*, rama `main`, carpeta `/ (root)`, y guarda.
-3. Espera 1-2 minutos. La dirección será `https://zagio92.github.io/Control-Financiero/`.
+3. Espera 1-2 minutos. La dirección será `https://marshall002.github.io/control-financiero/`.
 4. Ábrela en Chrome en el móvil, pulsa el menú ⋮ y elige *Instalar app* (o *Añadir a pantalla de inicio*).
 
 ## Actualizar la app

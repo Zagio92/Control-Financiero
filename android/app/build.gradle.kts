@@ -14,7 +14,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.zagio.finanzapp"
+        applicationId = "com.marshall002.finanzapp"
         minSdk = 24
         targetSdk = 37
         versionCode = appVersionCode

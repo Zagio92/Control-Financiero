@@ -161,13 +161,13 @@ th:first-child,td:first-child{text-align:left}
 var KEY='mi-control-financiero-v1';
 var MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 function defaults(){return {v:1,demo:false,
-  cfg:{catGasto:['Vivienda','Préstamos','Teléfono e internet','Seguros','Suscripciones','Otros recibos','Supermercado','Restaurantes','Cafés y pequeños gastos','Transporte','Combustible','Ropa','Ocio','Salud y cuidado personal','Coche y reparaciones','Viajes personales','Compras importantes','Imprevistos','Otros extraordinarios'],
-       catIngreso:['Nómina','Ayudas','Reembolsos de trabajo','Ingresos adicionales','Ahorro'],
-       cuentas:['Cuenta principal','Cuenta ahorro','Tarjeta','Efectivo','Otra'],
+  cfg:{catGasto:['Alquiler y vivienda','Luz y agua','Internet y celular','Préstamos','Seguros','Suscripciones','Otros recibos','Mercado y supermercado','Menú y comidas fuera','Cafés y antojos','Movilidad','Gasolina/GNV','Ropa','Ocio','Salud','Educación','Auto y reparaciones','Viajes personales','Compras importantes','Imprevistos','Otros extraordinarios'],
+       catIngreso:['Sueldo','Gratificación','CTS','Recibos por honorarios','Reembolsos de trabajo','Ingresos adicionales','Ahorro'],
+       cuentas:['BCP','Interbank','BBVA','Yape','Plin','Efectivo','Tarjeta de crédito','Otra'],
        naturalezas:['Fijo','Variable','Extraordinario','Trabajo']},
   movs:[],fijos:[],deudas:[],presup:{},metas:[
-    {id:'m1',n:'Fondo de emergencia',meta:0,act:0,fecha:''},{id:'m2',n:'Vivienda / entrada',meta:0,act:0,fecha:''},
-    {id:'m3',n:'Coche y mantenimiento',meta:0,act:0,fecha:''},{id:'m4',n:'Viajes personales',meta:0,act:0,fecha:''}],
+    {id:'m1',n:'Fondo de emergencia',meta:0,act:0,fecha:''},{id:'m2',n:'Vivienda / inicial',meta:0,act:0,fecha:''},
+    {id:'m3',n:'Auto y mantenimiento',meta:0,act:0,fecha:''},{id:'m4',n:'Viajes personales',meta:0,act:0,fecha:''}],
   viajes:[],seguros:[]};}
 var today=new Date();
 var S=load();
@@ -201,8 +201,8 @@ var ui={deudaDir:'meDeben',anaV:'barras',view:'inicio',y:today.getFullYear(),m:t
 try{if(localStorage.getItem('mcf-orden')==='asc')ui.ord='asc';if(localStorage.getItem('mcf-ana')==='queso')ui.anaV='queso'}catch(e){}
 function key(){return mkey(ui.y,ui.m)}
 function addM(k,n){var y=+k.slice(0,4),m=+k.slice(5,7)-1+n;return mkey(y+Math.floor(m/12),((m%12)+12)%12)}
-var nf=new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
-function eur(n){return nf.format(Math.round((+n||0)*100)/100)+' €'}
+var nf=new Intl.NumberFormat('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+function eur(n){n=Math.round((+n||0)*100)/100;return (n<0?'-':'')+'S/ '+nf.format(Math.abs(n))}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fdate(s){if(!s)return '';var a=s.split('-');return a[2]+'/'+a[1]+'/'+a[0]}
 function num(v){var n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0}
@@ -237,7 +237,7 @@ function vPago(v){return S.movs.filter(function(m){return m.viajePago===v.id})[0
 function vPagado(v){return !!(vPago(v)||v.pagadoExt)}
 function vPendTotal(){var t=0;S.viajes.forEach(function(v){if(!vPagado(v))t+=vTotal(v)});return r2(t)}
 // Sugiere la categoría a partir del concepto (café, tren, hotel...)
-var GUESS=[[/cafe|desayun|agua|refresco/,'Cafés y pequeños gastos'],[/tren|ave|taxi|uber|cabify|bus|metro|avion|vuelo|parking|aparcam|peaje|alquiler de coche/,'Transporte'],[/gasolin|combustible|diesel|gasoil/,'Combustible'],[/comida|cena|almuerzo|restaurante|menu/,'Restaurantes']];
+var GUESS=[[/cafe|desayun|refresco|gaseosa|snack|antojo|golosina/,'Cafés y antojos'],[/combi|colectivo|micro|taxi|uber|cabify|indrive|didi|bus|metropolitano|metro|tren|avion|vuelo|cochera|estacionamiento|peaje|pasaje/,'Movilidad'],[/gasolin|combustible|diesel|petroleo|gnv|glp|grifo/,'Gasolina/GNV'],[/comida|cena|almuerzo|restaurante|menu|chifa|polleria|cevich|delivery|rappi|pedidosya/,'Menú y comidas fuera'],[/mercado|plaza vea|tottus|metro |wong|vivanda|makro|mass|tambo|bodega/,'Mercado y supermercado'],[/luz|agua|sedapal|enel|luz del sur/,'Luz y agua'],[/farmac|inkafarma|mifarma|clinica|medic/,'Salud'],[/colegio|universidad|curso|matricula|pension/,'Educación']];
 function guessCat(c){var n=String(c||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();for(var i=0;i<GUESS.length;i++){if(GUESS[i][0].test(n)&&S.cfg.catGasto.indexOf(GUESS[i][1])>-1)return GUESS[i][1]}return ''}
 function estadoPresup(lim,g){lim=num(lim);return lim===0?['Sin límite','']:g>lim?['Excedido','bad']:g>=lim*.8?['Cerca del límite','mid']:['En presupuesto','ok']}
 
@@ -246,37 +246,38 @@ function seed(d){
   d.demo=true;var k0=mkey(today.getFullYear(),today.getMonth()),seedv=7;
   function rnd(){seedv=(seedv*9301+49297)%233280;return seedv/233280}
   d.fijos=[
-    {id:uid(),concepto:'Alquiler',banco:'Sabadell',tipo:'Gasto',categoria:'Vivienda',importe:650,dia:1,cuenta:'Cuenta principal',desde:'',hasta:'',activo:'Sí'},
-    {id:uid(),concepto:'Internet y móvil',banco:'Sabadell',tipo:'Gasto',categoria:'Teléfono e internet',importe:39.9,dia:5,cuenta:'Cuenta principal',desde:'',hasta:'',activo:'Sí'},
-    {id:uid(),concepto:'Seguro del coche',banco:'ING',tipo:'Gasto',categoria:'Seguros',importe:48,dia:12,cuenta:'Cuenta principal',desde:'',hasta:'',activo:'Sí'},
-    {id:uid(),concepto:'Suscripciones',banco:'ING',tipo:'Gasto',categoria:'Suscripciones',importe:22.98,dia:15,cuenta:'Tarjeta',desde:'',hasta:'',activo:'Sí'},
-    {id:uid(),concepto:'Luz',banco:'Sabadell',tipo:'Gasto',categoria:'Vivienda',importe:55,dia:20,cuenta:'Cuenta principal',desde:'',hasta:'',activo:'Sí'},
-    {id:uid(),concepto:'Nómina',banco:'Sabadell',tipo:'Ingreso',categoria:'Nómina',importe:1950,dia:28,cuenta:'Cuenta principal',desde:'',hasta:'',activo:'Sí'},
-    {id:uid(),concepto:'Aportación mensual',banco:'ING',tipo:'Ahorro',categoria:'Ahorro',importe:200,dia:29,cuenta:'Cuenta ahorro',desde:'',hasta:'',activo:'Sí'}];
-  var plan=[['Mercadona','Supermercado',62,'Variable'],['Lidl','Supermercado',38,'Variable'],['Restaurante','Restaurantes',34,'Variable'],['Café','Cafés y pequeños gastos',2.4,'Variable'],['Café','Cafés y pequeños gastos',2.6,'Variable'],['Gasolina','Combustible',52,'Variable'],['Cine','Ocio',18,'Variable'],['Farmacia','Salud y cuidado personal',14,'Variable']];
+    {id:uid(),concepto:'Alquiler',banco:'BCP',tipo:'Gasto',categoria:'Alquiler y vivienda',importe:1500,dia:1,cuenta:'BCP',desde:'',hasta:'',activo:'Sí'},
+    {id:uid(),concepto:'Internet y celular',banco:'BCP',tipo:'Gasto',categoria:'Internet y celular',importe:99.9,dia:5,cuenta:'BCP',desde:'',hasta:'',activo:'Sí'},
+    {id:uid(),concepto:'Seguro del auto',banco:'Interbank',tipo:'Gasto',categoria:'Seguros',importe:150,dia:12,cuenta:'BCP',desde:'',hasta:'',activo:'Sí'},
+    {id:uid(),concepto:'Suscripciones',banco:'Interbank',tipo:'Gasto',categoria:'Suscripciones',importe:89.7,dia:15,cuenta:'Tarjeta de crédito',desde:'',hasta:'',activo:'Sí'},
+    {id:uid(),concepto:'Luz',banco:'BCP',tipo:'Gasto',categoria:'Luz y agua',importe:120,dia:20,cuenta:'BCP',desde:'',hasta:'',activo:'Sí'},
+    {id:uid(),concepto:'Sueldo',banco:'BCP',tipo:'Ingreso',categoria:'Sueldo',importe:4500,dia:28,cuenta:'BCP',desde:'',hasta:'',activo:'Sí'},
+    {id:uid(),concepto:'Aportación mensual',banco:'Interbank',tipo:'Ahorro',categoria:'Ahorro',importe:500,dia:29,cuenta:'Interbank',desde:'',hasta:'',activo:'Sí'}];
+  var plan=[['Plaza Vea','Mercado y supermercado',180,'Variable','Tarjeta de crédito'],['Mercado','Mercado y supermercado',90,'Variable','Efectivo'],['Menú','Menú y comidas fuera',15,'Variable','Yape'],['Pollería','Menú y comidas fuera',65,'Variable','Tarjeta de crédito'],['Café','Cafés y antojos',8,'Variable','Yape'],['Combi','Movilidad',3,'Variable','Efectivo'],['Taxi InDrive','Movilidad',18,'Variable','Yape'],['Gasolina','Gasolina/GNV',120,'Variable','Tarjeta de crédito'],['Cine','Ocio',28,'Variable','Plin'],['Inkafarma','Salud',35,'Variable','Yape']];
   for(var i=5;i>=0;i--){var k=addM(k0,-i),y=+k.slice(0,4),m=+k.slice(5,7)-1,last=(k===k0)?today.getDate():27;
-    plan.forEach(function(p,j){var dia=Math.max(1,Math.min(last,2+j*3+Math.floor(rnd()*3)));
-      d.movs.push({id:uid(),fecha:k+'-'+p2(dia),concepto:p[0],tipo:'Gasto',categoria:p[1],importe:Math.round(p[2]*(.8+rnd()*.5)*100)/100,cuenta:'Tarjeta',naturaleza:p[3],trabajo:'No',viaje:'',reemb:'No',reembolsado:0,obs:'',fijo:''});});
-    if(i>0){d.movs.push({id:uid(),fecha:k+'-18',concepto:'Factura de la luz',tipo:'Gasto',categoria:'Vivienda',importe:Math.round((40+rnd()*40)*100)/100,cuenta:'Cuenta principal',naturaleza:'Fijo',trabajo:'No',viaje:'',reemb:'No',reembolsado:0,obs:'',fijo:'Luz'});}}
-  var tv=uid(),tm=uid(),vj=function(id,n,f,c,cat,imp,pag){d.movs.push({id:uid(),fecha:f,concepto:c,tipo:'Gasto',categoria:cat,importe:imp,cuenta:'Tarjeta',naturaleza:'Trabajo',trabajo:'Sí',viaje:n,reemb:'Sí',reembolsado:pag?imp:0,obs:'',fijo:'',viajeId:id})};
-  d.viajes=[{id:tm,nombre:'Feria Madrid',fecha:addM(k0,-2)+'-14',obs:''},{id:tv,nombre:'Valencia cliente',fecha:addM(k0,-1)+'-10',obs:'Visita al cliente'}];
-  vj(tm,'Feria Madrid',addM(k0,-2)+'-14','Tren','Transporte',62.4,1);vj(tm,'Feria Madrid',addM(k0,-2)+'-14','Comida','Restaurantes',18.9,1);vj(tm,'Feria Madrid',addM(k0,-2)+'-15','Taxi','Transporte',14.5,1);
-  d.movs.push(movPago(d.cfg,d.viajes[0],95.8,addM(k0,-1)+'-02','Cuenta principal'));
-  vj(tv,'Valencia cliente',addM(k0,-1)+'-10','Tren ida y vuelta','Transporte',74.5);vj(tv,'Valencia cliente',addM(k0,-1)+'-10','Café','Cafés y pequeños gastos',2.8);vj(tv,'Valencia cliente',addM(k0,-1)+'-10','Hotel 2 noches','Otros extraordinarios',180);
-  var dh={id:uid(),deudor:'Hermano',concepto:'Ayuda mensual',modo:'Mensual',total:0,cuota:250,desde:addM(k0,-3),hasta:''},dc={id:uid(),deudor:'Carlos',concepto:'Préstamo para el coche',modo:'Única',total:400,cuota:0,desde:'',hasta:''};
+    plan.forEach(function(p,j){var dia=Math.max(1,Math.min(last,2+j*2+Math.floor(rnd()*3)));
+      d.movs.push({id:uid(),fecha:k+'-'+p2(dia),concepto:p[0],tipo:'Gasto',categoria:p[1],importe:Math.round(p[2]*(.8+rnd()*.5)*100)/100,cuenta:p[4],naturaleza:p[3],trabajo:'No',viaje:'',reemb:'No',reembolsado:0,obs:'',fijo:''});});
+    if(i>0){d.movs.push({id:uid(),fecha:k+'-18',concepto:'Recibo de luz',tipo:'Gasto',categoria:'Luz y agua',importe:Math.round((90+rnd()*60)*100)/100,cuenta:'BCP',naturaleza:'Fijo',trabajo:'No',viaje:'',reemb:'No',reembolsado:0,obs:'',fijo:'Luz'});}}
+  var tv=uid(),tm=uid(),vj=function(id,n,f,c,cat,imp,pag){d.movs.push({id:uid(),fecha:f,concepto:c,tipo:'Gasto',categoria:cat,importe:imp,cuenta:'Tarjeta de crédito',naturaleza:'Trabajo',trabajo:'Sí',viaje:n,reemb:'Sí',reembolsado:pag?imp:0,obs:'',fijo:'',viajeId:id})};
+  d.viajes=[{id:tm,nombre:'Feria Arequipa',fecha:addM(k0,-2)+'-14',obs:''},{id:tv,nombre:'Cliente Trujillo',fecha:addM(k0,-1)+'-10',obs:'Visita al cliente'}];
+  vj(tm,'Feria Arequipa',addM(k0,-2)+'-14','Vuelo','Movilidad',280,1);vj(tm,'Feria Arequipa',addM(k0,-2)+'-14','Almuerzo','Menú y comidas fuera',45,1);vj(tm,'Feria Arequipa',addM(k0,-2)+'-15','Taxi','Movilidad',25,1);
+  d.movs.push(movPago(d.cfg,d.viajes[0],350,addM(k0,-1)+'-02','BCP'));
+  vj(tv,'Cliente Trujillo',addM(k0,-1)+'-10','Bus ida y vuelta','Movilidad',140);vj(tv,'Cliente Trujillo',addM(k0,-1)+'-10','Café','Cafés y antojos',9);vj(tv,'Cliente Trujillo',addM(k0,-1)+'-10','Hotel 2 noches','Otros extraordinarios',360);
+  var dh={id:uid(),deudor:'Hermano',concepto:'Ayuda mensual',modo:'Mensual',total:0,cuota:300,desde:addM(k0,-3),hasta:''},dc={id:uid(),deudor:'Carlos',concepto:'Préstamo para el auto',modo:'Única',total:1200,cuota:0,desde:'',hasta:''};
   d.deudas=[dh,dc];
-  [[-3,250],[-2,250],[-1,150]].forEach(function(x){d.movs.push({id:uid(),fecha:addM(k0,x[0])+'-05',concepto:'Cobro de Hermano',tipo:'Ingreso',categoria:'Ingresos adicionales',importe:x[1],cuenta:'Cuenta principal',naturaleza:'Variable',trabajo:'No',viaje:'',reemb:'No',reembolsado:0,obs:'',fijo:'',deuda:dh.id})});
-  d.movs.push({id:uid(),fecha:addM(k0,-2)+'-20',concepto:'Cobro de Carlos',tipo:'Ingreso',categoria:'Ingresos adicionales',importe:150,cuenta:'Cuenta principal',naturaleza:'Variable',trabajo:'No',viaje:'',reemb:'No',reembolsado:0,obs:'',fijo:'',deuda:dc.id});
-  d.presup={'Supermercado':300,'Restaurantes':80,'Cafés y pequeños gastos':25,'Combustible':120,'Ocio':60,'Vivienda':720};
-  d.seguros=[{id:uid(),nombre:'Seguro del coche',tipo:'Coche',compania:'Aseguradora Ejemplo',poliza:'AU-123456',prima:576,pago:'Mensual',renovacion:iso(new Date(today.getFullYear(),today.getMonth(),today.getDate()+20)),telefono:'900 000 000',obs:'Todo riesgo con franquicia',
-    cob:[{id:uid(),n:'Responsabilidad civil obligatoria',d:'Hasta el límite legal'},{id:uid(),n:'Daños propios (todo riesgo)',d:'Franquicia de 300 €'},{id:uid(),n:'Asistencia en viaje',d:'Desde el km 0, 24 h'},{id:uid(),n:'Lunas',d:'Sin franquicia'},{id:uid(),n:'Robo e incendio',d:'Valor venal'},{id:uid(),n:'Vehículo de sustitución',d:'Hasta 7 días'}]},
-   {id:uid(),nombre:'Seguro de hogar',tipo:'Hogar',compania:'Aseguradora Ejemplo',poliza:'HO-987654',prima:210,pago:'Anual',renovacion:addM(k0,5)+'-01',telefono:'',obs:'',
-    cob:[{id:uid(),n:'Continente',d:'120.000 €'},{id:uid(),n:'Contenido',d:'25.000 €'},{id:uid(),n:'Daños por agua',d:'Incluye localización de la fuga'},{id:uid(),n:'Responsabilidad civil familiar',d:'300.000 €'}]}];
-  d.seguros.push({id:uid(),clase:'sus',nombre:'Netflix',tipo:'Vídeo',plan:'Estándar',precio:13.99,pago:'Mensual',renovacion:k0+'-15',cuenta:'Tarjeta',obs:'',cob:[{id:uid(),n:'Pantallas a la vez',d:'2'},{id:uid(),n:'Calidad',d:'Full HD'}]},
-    {id:uid(),clase:'sus',nombre:'Xbox Game Pass',tipo:'Videojuegos',plan:'Ultimate',precio:8.99,pago:'Mensual',renovacion:k0+'-03',cuenta:'Tarjeta',obs:'',cob:[{id:uid(),n:'Catálogo de juegos',d:'PC y consola'},{id:uid(),n:'Juego en la nube',d:''}]},
-    {id:uid(),clase:'sus',nombre:'Spotify',tipo:'Música',plan:'Individual',precio:10.99,pago:'Mensual',renovacion:k0+'-22',cuenta:'Tarjeta',obs:'',cob:[]});
-  d.metas=[{id:'m1',n:'Fondo de emergencia',meta:6000,act:1850,fecha:''},{id:'m2',n:'Vivienda / entrada',meta:30000,act:4200,fecha:''},{id:'m3',n:'Coche y mantenimiento',meta:1500,act:600,fecha:''},{id:'m4',n:'Viajes personales',meta:2000,act:450,fecha:''}];
+  [[-3,300],[-2,300],[-1,200]].forEach(function(x){d.movs.push({id:uid(),fecha:addM(k0,x[0])+'-05',concepto:'Yape de Hermano',tipo:'Ingreso',categoria:'Ingresos adicionales',importe:x[1],cuenta:'Yape',naturaleza:'Variable',trabajo:'No',viaje:'',reemb:'No',reembolsado:0,obs:'',fijo:'',deuda:dh.id})});
+  d.movs.push({id:uid(),fecha:addM(k0,-2)+'-20',concepto:'Cobro de Carlos',tipo:'Ingreso',categoria:'Ingresos adicionales',importe:500,cuenta:'BCP',naturaleza:'Variable',trabajo:'No',viaje:'',reemb:'No',reembolsado:0,obs:'',fijo:'',deuda:dc.id});
+  d.presup={'Mercado y supermercado':1100,'Menú y comidas fuera':450,'Cafés y antojos':120,'Movilidad':250,'Gasolina/GNV':500,'Ocio':200,'Alquiler y vivienda':1500};
+  d.seguros=[{id:uid(),nombre:'Seguro del auto',tipo:'Auto',compania:'Aseguradora Ejemplo',poliza:'AU-123456',prima:1800,pago:'Mensual',renovacion:iso(new Date(today.getFullYear(),today.getMonth(),today.getDate()+20)),telefono:'01 000 0000',obs:'Todo riesgo con deducible',
+    cob:[{id:uid(),n:'SOAT',d:'Vigente, se renueva aparte'},{id:uid(),n:'Daños propios (todo riesgo)',d:'Deducible de S/ 1,000'},{id:uid(),n:'Auxilio mecánico',d:'24 h, grúa incluida'},{id:uid(),n:'Lunas',d:'Sin deducible'},{id:uid(),n:'Robo total',d:'Valor comercial'},{id:uid(),n:'Auto de reemplazo',d:'Hasta 7 días'}]},
+   {id:uid(),nombre:'Seguro de hogar',tipo:'Hogar',compania:'Aseguradora Ejemplo',poliza:'HO-987654',prima:650,pago:'Anual',renovacion:addM(k0,5)+'-01',telefono:'',obs:'',
+    cob:[{id:uid(),n:'Edificación',d:'S/ 400,000'},{id:uid(),n:'Contenido',d:'S/ 80,000'},{id:uid(),n:'Daños por agua',d:'Incluye ubicación de la fuga'},{id:uid(),n:'Responsabilidad civil familiar',d:'S/ 100,000'}]}];
+  d.seguros.push({id:uid(),clase:'sus',nombre:'Netflix',tipo:'Vídeo',plan:'Estándar',precio:38.9,pago:'Mensual',renovacion:k0+'-15',cuenta:'Tarjeta de crédito',obs:'',cob:[{id:uid(),n:'Pantallas a la vez',d:'2'},{id:uid(),n:'Calidad',d:'Full HD'}]},
+    {id:uid(),clase:'sus',nombre:'Xbox Game Pass',tipo:'Videojuegos',plan:'Ultimate',precio:30.9,pago:'Mensual',renovacion:k0+'-03',cuenta:'Tarjeta de crédito',obs:'',cob:[{id:uid(),n:'Catálogo de juegos',d:'PC y consola'},{id:uid(),n:'Juego en la nube',d:''}]},
+    {id:uid(),clase:'sus',nombre:'Spotify',tipo:'Música',plan:'Individual',precio:19.9,pago:'Mensual',renovacion:k0+'-22',cuenta:'Tarjeta de crédito',obs:'',cob:[]});
+  d.metas=[{id:'m1',n:'Fondo de emergencia',meta:15000,act:4500,fecha:''},{id:'m2',n:'Vivienda / inicial',meta:60000,act:12000,fecha:''},{id:'m3',n:'Auto y mantenimiento',meta:5000,act:1800,fecha:''},{id:'m4',n:'Viajes personales',meta:6000,act:1500,fecha:''}];
 }
+
 
 /* ===== Iconos ===== */
 var IC={
@@ -323,11 +324,11 @@ var CIC={
  monedas:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
  etiqueta:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1"/>',
  flechas:'<path d="M4 7h13m0 0-3-3m3 3-3 3M20 17H7m0 0 3-3m-3 3 3 3"/>'};
-var CAT_MAP=[[/viv|alquiler|hipoteca|casa|hogar/,'casa'],[/prest|credito|deuda/,'banco'],[/telef|internet|movil|fibra/,'tel'],[/seguro/,'seguro'],
- [/suscrip|netflix|spotify|stream/,'repetir'],[/recibo|factura/,'recibo'],[/supermerc|aliment|compra de comida/,'carro'],[/restaur|cena|comida fuera/,'cubiertos'],
- [/cafe|pequen/,'cafe'],[/transport|autobus|metro|taxi|tren/,'bus'],[/combust|gasolina|diesel/,'gasolina'],[/ropa|vestir|zapat/,'camiseta'],
- [/ocio|cine|entreten|diversion/,'entrada'],[/salud|farmac|medic|cuidado|dentista/,'salud'],[/coche|taller|repar|vehicul/,'coche'],[/viaj|vacac|hotel/,'avion'],
- [/compra/,'bolsa'],[/imprevist|urgenc/,'alerta'],[/extraordin|otros/,'estrella'],[/nomina|salario|sueldo/,'billetes'],[/ayuda|regalo/,'regalo'],
+var CAT_MAP=[[/viv|alquiler|hipoteca|casa|hogar/,'casa'],[/prest|credito|deuda/,'banco'],[/telef|internet|movil|celular|fibra/,'tel'],[/seguro/,'seguro'],
+ [/suscrip|netflix|spotify|stream/,'repetir'],[/recibo|factura/,'recibo'],[/supermerc|mercado|aliment|compra de comida/,'carro'],[/restaur|cena|comida|menu/,'cubiertos'],
+ [/cafe|pequen|antojo/,'cafe'],[/transport|movilidad|autobus|metro|taxi|tren|combi/,'bus'],[/combust|gasolina|diesel|gnv/,'gasolina'],[/ropa|vestir|zapat/,'camiseta'],
+ [/ocio|cine|entreten|diversion/,'entrada'],[/salud|farmac|medic|cuidado|dentista/,'salud'],[/luz|agua/,'recibo'],[/coche|auto\b|taller|repar|vehicul/,'coche'],[/viaj|vacac|hotel/,'avion'],
+ [/compra/,'bolsa'],[/imprevist|urgenc/,'alerta'],[/extraordin|otros/,'estrella'],[/nomina|salario|sueldo|gratific|cts|honorario/,'billetes'],[/ayuda|regalo/,'regalo'],
  [/reembolso|devoluc/,'deshacer'],[/adicional|extra/,'mas'],[/ahorro|invers/,'monedas']];
 function catIcon(cat,tipo){
   var n=String(cat||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),k=null;
@@ -359,11 +360,11 @@ function detallesInicio(t){
   if(vp>0)f2+='<div class="kv"><span>Pendiente de cobro de viajes</span><b>'+eur(vp)+'</b></div>'+
     '<div style="display:flex;flex-direction:column;gap:3px;padding-left:10px;border-left:2px solid var(--line)">'+vl.map(function(v){return sub2(esc(v.nombre),eur(vTotal(v)))}).join('')+'</div>';
   var gO=t.cats['Ocio']||0,lim=num(S.presup['Ocio']),base,etq;
-  if(lim>0){base=lim;etq='Límite de ocio en Presupuesto'}else{var nm=nominaMes();base=Math.round(nm*30)/100;etq='30% de la nómina del mes'}
+  if(lim>0){base=lim;etq='Límite de ocio en Presupuesto'}else{var nm=nominaMes();base=Math.round(nm*30)/100;etq='30% del sueldo del mes'}
   var rest=base-gO;
   var f3='<div class="kv"><span>Te queda para ocio</span><b style="'+(rest<0?'color:var(--red)':'color:var(--green)')+'">'+eur(rest)+'</b></div>'+
     '<div style="display:flex;flex-direction:column;gap:3px;padding-left:10px;border-left:2px solid var(--line)">'+sub2(etq,eur(base))+sub2('Gastado en Ocio',eur(gO))+'</div>'+
-    (base===0?'<span class="sub" style="margin:0">Pon un límite de Ocio en Presupuesto o registra tu nómina para calcularlo.</span>':'');
+    (base===0?'<span class="sub" style="margin:0">Pon un límite de Ocio en Presupuesto o registra tu sueldo para calcularlo.</span>':'');
   return f1+f2+f3}
 // Aviso de la próxima renovación de seguro (o de una fecha ya pasada sin actualizar)
 function avisoSeguro(){
@@ -378,7 +379,7 @@ function avisoSeguro(){
   return '<button class="notif '+cls+'" data-act="open-seguro" data-id="'+sg.id+'"><span class="ni">'+ic('seguros',22)+'</span><span style="flex:1;min-width:0"><div class="nt">'+tit+'</div><div class="ns">'+txt+'</div></span><span style="color:var(--muted)">›</span></button>'}
 function vInicio(){
   var t=tot(key()),bad=S.movs.filter(function(m){return !m.tipo||(m.tipo!=='Transferencia'&&!m.categoria)}).length;
-  var cafes=t.cats['Cafés y pequeños gastos']||0;
+  var cafes=t.cats['Cafés y antojos']||0;
   return avisoSeguro()+'<div class="kpis">'+kpi('in','Ingresos',t.Ingreso)+kpi('out','Gastos',t.Gasto)+kpi('sav','Ahorro registrado',t.Ahorro)+kpi('bal','Saldo del mes',t.saldo,1)+'</div>'+
   dondeCard()+
   (bad?'<div class="status warn">⚠ '+bad+' movimiento(s) sin categoría: revísalos en Movimientos</div>':'<div class="status">✔ Todo en orden</div>')+
@@ -417,7 +418,7 @@ function vPres(){
     return '<div class="card" style="gap:8px"><div class="row2"><b>'+esc(c)+'</b><span class="chip '+es[1]+'">'+es[0]+'</span></div>'+
     '<div class="bar" aria-hidden="true"><i class="'+es[1]+'" style="width:'+Math.min(pct*100,100)+'%"></i></div>'+
     '<div class="row2"><span class="sub">Gastado '+eur(g)+(l?' · Disp. <b'+(l-g<0?' class="neg"':'')+'>'+eur(l-g)+'</b>':'')+(l?' · '+Math.round(g/l*100)+'%':'')+'</span>'+
-    '<input class="lim" inputmode="decimal" type="number" step="0.01" min="0" placeholder="Límite €" aria-label="Límite de '+esc(c)+'" data-lim="'+esc(c)+'" value="'+(l||'')+'"></div></div>'}).join('');
+    '<input class="lim" inputmode="decimal" type="number" step="0.01" min="0" placeholder="Límite S/" aria-label="Límite de '+esc(c)+'" data-lim="'+esc(c)+'" value="'+(l||'')+'"></div></div>'}).join('');
   return '<div class="card" style="background:var(--tint)"><div class="row2"><h3>Total del mes</h3><span class="chip '+e[1]+'">'+e[0]+'</span></div>'+
    '<div class="kv"><span>Presupuesto</span><b>'+eur(B)+'</b></div><div class="kv"><span>Gastado</span><b>'+eur(G)+'</b></div><div class="kv"><span>Disponible</span><b'+(B-G<0?' class="neg"':'')+'>'+eur(B-G)+'</b></div></div>'+
    '<p class="sub">Escribe el límite de cada categoría. El gasto incluye movimientos y gastos fijos. Aviso al 80%.</p>'+rows;}
@@ -467,7 +468,7 @@ function vMas(){
   var a=[['fijos','Gastos fijos','Recibos recurrentes automáticos'],['ahorro','Ahorro y objetivos','Metas y progreso'],['viajes','Viajes de trabajo','Un viaje por carpeta y su reembolso'],['pres','Presupuesto','Límites de gasto por categoría'],['deudas','Deudas pendientes','Lo que te deben y lo que debes'],['seguros','Seguros y suscripciones','Pólizas, plataformas y renovaciones'],['conf','Configuración','Listas, copia de seguridad'],['guia','Guía de uso','Cómo funciona']];
   return '<div class="list">'+a.map(function(x){return '<button class="item" data-go="'+x[0]+'"><span style="color:var(--blue)">'+ic(x[0]==='viajes'?'viaje':x[0]==='guia'?'cal':x[0]==='calc'?'calc':x[0],24)+'</span><span class="mid"><div class="t">'+x[1]+'</div><div class="s">'+x[2]+'</div></span><span style="color:var(--muted)">›</span></button>'}).join('')+'</div>'+
    '<button class="btn sec" data-act="theme">'+ic('sun',18)+' Cambiar tema claro / oscuro</button>'+
-   '<p class="sub" style="text-align:center;margin:16px 0 4px;line-height:1.6">Creado por <b>Zagio</b><br>FinanzApp · '+(window.Android?'versión '+esc(appVersion()):'versión web')+'</p>'+
+   '<p class="sub" style="text-align:center;margin:16px 0 4px;line-height:1.6">Creado por <b>Zagio</b> · Adaptado para Perú<br>FinanzApp · '+(window.Android?'versión '+esc(appVersion()):'versión web')+'</p>'+
    '<a class="btn sec" href="https://buymeacoffee.com/zagio92" target="_blank" rel="noopener" style="display:flex;justify-content:center;align-items:center;gap:8px;text-decoration:none;align-self:center;margin:0 auto 8px;padding:10px 18px">☕ Invítame a un café</a>'+
    '<p class="sub" style="text-align:center;margin:0 0 6px">Si la app te resulta útil, puedes apoyar su desarrollo.</p>';}
 
@@ -483,7 +484,7 @@ function vAhorro(){
   var rows=S.metas.map(function(m){var p=num(m.meta)?Math.min(num(m.act)/num(m.meta),1):0;
     return '<div class="card" data-meta="'+m.id+'"><div class="row2"><input aria-label="Objetivo" data-mf="n" value="'+esc(m.n)+'" style="font-weight:700"><button class="btn del" data-act="del-meta" data-id="'+m.id+'" style="padding:9px 12px" aria-label="Eliminar objetivo">✕</button></div>'+
     '<div class="bar"><i class="ok" style="width:'+p*100+'%"></i></div><div class="row2"><span class="sub">Falta <b>'+eur(Math.max(num(m.meta)-num(m.act),0))+'</b></span><span class="chip ok">'+Math.round(p*100)+'%</span></div>'+
-    '<div class="fgrid"><label class="f">Meta (€)<input type="number" inputmode="decimal" step="0.01" data-mf="meta" value="'+(num(m.meta)||'')+'"></label><label class="f">Ahorrado actualmente (€)<input type="number" inputmode="decimal" step="0.01" data-mf="act" value="'+(num(m.act)||'')+'"></label><label class="f full">Fecha objetivo<input type="date" data-mf="fecha" value="'+esc(m.fecha)+'"></label></div></div>'}).join('');
+    '<div class="fgrid"><label class="f">Meta (S/)<input type="number" inputmode="decimal" step="0.01" data-mf="meta" value="'+(num(m.meta)||'')+'"></label><label class="f">Ahorrado actualmente (S/)<input type="number" inputmode="decimal" step="0.01" data-mf="act" value="'+(num(m.act)||'')+'"></label><label class="f full">Fecha objetivo<input type="date" data-mf="fecha" value="'+esc(m.fecha)+'"></label></div></div>'}).join('');
   return '<div class="card" style="background:var(--tint)"><div class="kv"><span>Meta total</span><b>'+eur(M)+'</b></div><div class="kv"><span>Ahorrado</span><b>'+eur(A)+'</b></div><div class="bar"><i class="ok" style="width:'+(M?Math.min(A/M,1)*100:0)+'%"></i></div></div>'+
    '<p class="sub">Al registrar un movimiento de tipo Ahorro y elegir un objetivo, «Ahorrado actualmente» se actualiza solo. También puedes corregirlo a mano al revisar tus cuentas. Las transferencias entre tus cuentas usan Tipo = Transferencia (no cuentan como gasto).</p>'+rows+'<button class="btn" data-act="new-meta">＋ Nuevo objetivo</button>';}
 
@@ -516,16 +517,16 @@ function necDetalle(lim){var L=fijosNec(),T=0;L.forEach(function(f){T+=num(f.imp
   var env=gk.length?'<div style="background:var(--blue-bg);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px"><h3 style="color:var(--blue)">Qué enviar a cada entidad</h3>'+gk.map(function(b){return '<div class="kv" style="align-items:flex-start"><span style="color:var(--ink);min-width:0"><b>🏦 '+esc(b)+'</b><br><span class="sub">'+esc(G[b].n.join(', '))+'</span></span><b style="font:800 17px var(--f-display);font-variant-numeric:tabular-nums;white-space:nowrap">'+eur(G[b].t)+'</b></div>'}).join('')+(G['Sin entidad']?'<span class="sub" style="margin:0;color:var(--red)">Algunos fijos no tienen entidad. Añádela en Más › Gastos fijos.</span>':'')+'</div>':'';
   return '<div style="border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px">'+env+'<h3>Mis gastos fijos de '+MESES[ui.m].toLowerCase()+'</h3>'+rows+
   '<div class="kv" style="border-top:1px solid var(--line);padding-top:8px"><span>Total gastos fijos</span><b>'+eur(T)+'</b></div>'+
-  (lim>0?'<div class="status'+(ok?'':' warn')+'" style="display:flex;justify-content:space-between;gap:10px"><span>'+(ok?'Te quedan para otras necesidades':'Te pasas del 50%')+'</span><b style="font-variant-numeric:tabular-nums">'+eur(Math.abs(d))+'</b></div>':'<span class="sub" style="margin:0">Escribe la nómina para ver la diferencia con tu 50%.</span>')+'</div>'}
+  (lim>0?'<div class="status'+(ok?'':' warn')+'" style="display:flex;justify-content:space-between;gap:10px"><span>'+(ok?'Te quedan para otras necesidades':'Te pasas del 50%')+'</span><b style="font-variant-numeric:tabular-nums">'+eur(Math.abs(d))+'</b></div>':'<span class="sub" style="margin:0">Escribe tu sueldo para ver la diferencia con tu 50%.</span>')+'</div>'}
 function calcHtml(v){var p=calcParts(v);
   return '<div class="bar" style="height:14px;display:flex" aria-hidden="true">'+p.map(function(x,i){return '<i style="width:'+[50,30,20][i]+'%;background:'+x[4]+';border-radius:0"></i>'}).join('')+'</div>'+
   p.map(function(x){return '<div class="card" style="gap:6px"><div class="row2"><div style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:'+x[4]+'"></span><b>'+x[1]+'</b><span class="chip">'+x[0]+'</span></div><b style="font:800 20px var(--f-display);font-variant-numeric:tabular-nums">'+eur(x[2])+'</b></div><span class="sub" style="margin:0">'+x[3]+'</span>'+(x[1]==='Necesidades'?necDetalle(x[2]):'')+'</div>'}).join('')}
-function nominaMes(){var k=key(),t=0;S.movs.forEach(function(m){if(m.tipo==='Ingreso'&&m.categoria==='Nómina'&&m.fecha.slice(0,7)===k)t+=num(m.importe)});
-  S.fijos.forEach(function(f){if(f.tipo==='Ingreso'&&f.categoria==='Nómina')t+=fijoAmt(f,k)});return t}
+function nominaMes(){var k=key(),t=0;S.movs.forEach(function(m){if(m.tipo==='Ingreso'&&m.categoria==='Sueldo'&&m.fecha.slice(0,7)===k)t+=num(m.importe)});
+  S.fijos.forEach(function(f){if(f.tipo==='Ingreso'&&f.categoria==='Sueldo')t+=fijoAmt(f,k)});return t}
 function vCalc(){var v=num(S.calc);
   return '<p class="sub">Reparte tus ingresos netos mensuales (después de impuestos) en tres bloques: 50% necesidades, 30% deseos y 20% ahorro o deudas.</p>'+
-  '<div class="card"><label class="f">Nómina neta recibida (€)<input id="calcIn" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Ej. 1950" value="'+(v||'')+'" style="font-size:20px;font-weight:700"></label>'+
-  '<button class="btn sec" data-act="calc-fill">Usar la nómina de '+MESES[ui.m].toLowerCase()+' '+ui.y+' ('+eur(nominaMes())+')</button></div><div id="calcOut" class="list">'+calcHtml(v)+'</div>';}
+  '<div class="card"><label class="f">Sueldo neto recibido (S/)<input id="calcIn" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Ej. 1950" value="'+(v||'')+'" style="font-size:20px;font-weight:700"></label>'+
+  '<button class="btn sec" data-act="calc-fill">Usar el sueldo de '+MESES[ui.m].toLowerCase()+' '+ui.y+' ('+eur(nominaMes())+')</button></div><div id="calcOut" class="list">'+calcHtml(v)+'</div>';}
 function mesesDeuda(d){var hoy=mkey(today.getFullYear(),today.getMonth());var fin=d.hasta&&d.hasta<hoy?d.hasta:hoy;if(!d.desde||d.desde>fin)return 0;return (+fin.slice(0,4)-+d.desde.slice(0,4))*12+(+fin.slice(5)-+d.desde.slice(5))+1}
 function catDeudaGasto(){return S.cfg.catGasto.indexOf('Préstamos')>-1?'Préstamos':catDefecto()}
 function esDebo(d){return !!d&&d.dir==='debo'}
@@ -569,20 +570,20 @@ function sheetDeuda(d,pre){
     fld('','Persona','<input id="f_deudor" list="deudores" placeholder="Nombre" value="'+esc(d.deudor)+'" autocomplete="off"><datalist id="deudores">'+personas(esDebo(d)?'debo':'meDeben').map(function(p){return '<option value="'+esc(p.nombre)+'">'}).join('')+'</datalist>',1)+
    fld('','Concepto','<input id="f_concepto" placeholder="Ej. Préstamo, ayuda mensual" value="'+esc(d.concepto)+'">',1)+
    fld('','Tipo de deuda','<select id="f_modo">'+opts(['Única','Mensual'],d.modo)+'</select>',1)+
-   '<label class="f full" id="wrapTotal"'+(mens?' hidden':'')+'>Importe total (€)<input id="f_total" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(d.total||'')+'"></label>'+
-   '<div id="wrapCuota" style="display:contents"'+(mens?'':' hidden')+'>'+fld('','Cuota mensual (€)','<input id="f_cuota" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(d.cuota||'')+'">',1)+
+   '<label class="f full" id="wrapTotal"'+(mens?' hidden':'')+'>Importe total (S/)<input id="f_total" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(d.total||'')+'"></label>'+
+   '<div id="wrapCuota" style="display:contents"'+(mens?'':' hidden')+'>'+fld('','Cuota mensual (S/)','<input id="f_cuota" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(d.cuota||'')+'">',1)+
    fld('','Desde (mes)','<input id="f_desde" type="month" value="'+esc(d.desde)+'">')+fld('','Hasta (mes, opcional)','<input id="f_hasta" type="month" value="'+esc(d.hasta)+'">')+'</div></div>'+
    '<div class="acts"><button class="btn" data-act="save-deuda"'+(nuevo?'':' data-id="'+d.id+'"')+'>Guardar</button>'+(nuevo?'':'<button class="btn del" data-act="del-deuda" data-id="'+d.id+'">Eliminar</button>')+'<button class="btn sec" data-act="close">Cancelar</button></div>';}
 /* ===== Seguros y suscripciones ===== */
 // Un mismo listado (S.seguros): los seguros tienen clase vacía y las suscripciones clase 'sus'
-var TIPOS_SEG=['Coche','Moto','Hogar','Vida','Salud','Dental','Mascota','Viaje','Otro'];
+var TIPOS_SEG=['Auto','Moto','Hogar','Vida','Salud','Dental','Mascota','Viaje','Otro'];
 var TIPOS_SUS=['Vídeo','Música','Videojuegos','Software','Nube','Prensa y lectura','Gimnasio y deporte','Telefonía','Otro'];
 var PAGOS_SEG=[['Anual',1],['Semestral',2],['Trimestral',4],['Mensual',12]];
 var MESES_PAGO={Mensual:1,Trimestral:3,Semestral:6,Anual:12};
-var SUS_SUG=[['Netflix','Vídeo'],['Disney+','Vídeo'],['HBO Max','Vídeo'],['Prime Video','Vídeo'],['Movistar Plus+','Vídeo'],['Filmin','Vídeo'],['Apple TV+','Vídeo'],['DAZN','Vídeo'],['YouTube Premium','Vídeo'],
+var SUS_SUG=[['Netflix','Vídeo'],['Disney+','Vídeo'],['HBO Max','Vídeo'],['Prime Video','Vídeo'],['Movistar TV','Vídeo'],['Crunchyroll','Vídeo'],['Apple TV+','Vídeo'],['DAZN','Vídeo'],['YouTube Premium','Vídeo'],
   ['Spotify','Música'],['Apple Music','Música'],['Amazon Music','Música'],['Xbox Game Pass','Videojuegos'],['PlayStation Plus','Videojuegos'],['Nintendo Switch Online','Videojuegos'],['EA Play','Videojuegos'],['Ubisoft+','Videojuegos'],
   ['Microsoft 365','Software'],['Adobe Creative Cloud','Software'],['ChatGPT Plus','Software'],['Claude Pro','Software'],['iCloud+','Nube'],['Google One','Nube'],['Dropbox','Nube'],['Amazon Prime','Otro'],['Kindle Unlimited','Prensa y lectura'],['Audible','Prensa y lectura']];
-var COB_SUG={Coche:['Responsabilidad civil obligatoria','Responsabilidad civil voluntaria','Daños propios (todo riesgo)','Asistencia en viaje','Lunas','Robo','Incendio','Defensa jurídica','Accidentes del conductor','Vehículo de sustitución'],
+var COB_SUG={Auto:['SOAT','Responsabilidad civil frente a terceros','Daños propios (todo riesgo)','Asistencia en viaje','Lunas','Robo','Incendio','Defensa jurídica','Accidentes del conductor','Vehículo de sustitución'],
   Moto:['Responsabilidad civil obligatoria','Asistencia en viaje','Robo','Incendio','Daños propios','Accidentes del conductor','Equipamiento del motorista'],
   Hogar:['Continente','Contenido','Daños por agua','Responsabilidad civil familiar','Robo','Rotura de cristales','Fenómenos atmosféricos','Asistencia 24 h','Defensa jurídica'],
   Vida:['Fallecimiento','Invalidez permanente absoluta','Fallecimiento por accidente'],
@@ -594,7 +595,7 @@ var COB_SUG={Coche:['Responsabilidad civil obligatoria','Responsabilidad civil v
   'Música':['Sin anuncios','Descargas sin conexión','Plan familiar','Audio de alta calidad'],
   Videojuegos:['Catálogo de juegos','Juego online','Juego en la nube','Juegos del día de lanzamiento','Descuentos en tienda'],
   Software:['Número de dispositivos','Almacenamiento en la nube','Usuarios incluidos'],
-  Nube:['Almacenamiento','Compartir con la familia','Copia de seguridad del móvil']};
+  Nube:['Almacenamiento','Compartir con la familia','Copia de seguridad del celular']};
 function esSus(x){return x&&x.clase==='sus'}
 function anual(x){return esSus(x)?r2(num(x.precio)*12/(MESES_PAGO[x.pago]||1)):num(x.prima)}
 // Días hasta la fecha (negativo si ya pasó)
@@ -637,17 +638,17 @@ function vSeguro(){
   return head+'<h3>'+lab+' ('+cob.length+')</h3><div class="list">'+lc+'</div><button class="btn" data-act="new-cob">＋ '+(sus?'Añadir ventaja':'Añadir cobertura')+'</button><button class="btn sec" data-act="edit-seguro" data-id="'+sg.id+'">Editar o eliminar '+(sus?'suscripción':'seguro')+'</button>';}
 function sheetSeguro(sg,clase){
   var nuevo=!sg,sus=nuevo?clase==='sus':esSus(sg);
-  sg=sg||(sus?{clase:'sus',nombre:'',tipo:'Vídeo',plan:'',precio:'',pago:'Mensual',renovacion:'',cuenta:S.cfg.cuentas.indexOf('Tarjeta')>-1?'Tarjeta':(S.cfg.cuentas[0]||''),obs:''}:{nombre:'',tipo:'Coche',compania:'',poliza:'',prima:'',pago:'Anual',renovacion:'',telefono:'',obs:''});
+  sg=sg||(sus?{clase:'sus',nombre:'',tipo:'Vídeo',plan:'',precio:'',pago:'Mensual',renovacion:'',cuenta:S.cfg.cuentas.indexOf('Tarjeta de crédito')>-1?'Tarjeta de crédito':(S.cfg.cuentas[0]||''),obs:''}:{nombre:'',tipo:'Auto',compania:'',poliza:'',prima:'',pago:'Anual',renovacion:'',telefono:'',obs:''});
   var tit=sus?(nuevo?'Nueva suscripción':'Editar suscripción'):(nuevo?'Nuevo seguro':'Editar seguro');
   var campos=sus?
    fld('','Servicio','<input id="f_nombre" list="sussug" placeholder="Ej. Netflix, Xbox Game Pass" autocomplete="off" value="'+esc(sg.nombre)+'"><datalist id="sussug">'+SUS_SUG.map(function(x){return '<option value="'+esc(x[0])+'">'}).join('')+'</datalist>',1)+
    fld('','Tipo','<select id="f_tipo">'+opts(TIPOS_SUS,sg.tipo)+'</select>')+fld('','Plan','<input id="f_plan" placeholder="Ej. Premium, Ultimate" autocomplete="off" value="'+esc(sg.plan)+'">')+
-   fld('','Precio (€)','<input id="f_precio" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(sg.precio)+'">')+fld('','Se cobra','<select id="f_pago">'+opts(['Mensual','Trimestral','Semestral','Anual'],sg.pago)+'</select>')+
+   fld('','Precio (S/)','<input id="f_precio" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(sg.precio)+'">')+fld('','Se cobra','<select id="f_pago">'+opts(['Mensual','Trimestral','Semestral','Anual'],sg.pago)+'</select>')+
    fld('','Próximo cobro','<input id="f_renov" type="date" value="'+esc(proxCobro(sg)||sg.renovacion)+'">')+fld('','Se paga con','<select id="f_cuenta">'+opts(S.cfg.cuentas,sg.cuenta,1)+'</select>')+
    fld('','Observaciones','<input id="f_obs" placeholder="Ej. cuenta compartida con…" value="'+esc(sg.obs)+'">',1)
-  :fld('','Nombre','<input id="f_nombre" placeholder="Ej. Seguro del coche" autocomplete="off" value="'+esc(sg.nombre)+'">',1)+
+  :fld('','Nombre','<input id="f_nombre" placeholder="Ej. Seguro del auto" autocomplete="off" value="'+esc(sg.nombre)+'">',1)+
    fld('','Tipo','<select id="f_tipo">'+opts(TIPOS_SEG,sg.tipo)+'</select>')+fld('','Compañía','<input id="f_compania" autocomplete="off" value="'+esc(sg.compania)+'">')+
-   fld('','Precio al año (€)','<input id="f_prima" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(sg.prima)+'">')+fld('','Forma de pago','<select id="f_pago">'+opts(PAGOS_SEG.map(function(x){return x[0]}),sg.pago)+'</select>')+
+   fld('','Precio al año (S/)','<input id="f_prima" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(sg.prima)+'">')+fld('','Forma de pago','<select id="f_pago">'+opts(PAGOS_SEG.map(function(x){return x[0]}),sg.pago)+'</select>')+
    fld('','Fecha de renovación','<input id="f_renov" type="date" value="'+esc(sg.renovacion)+'">')+fld('','Nº de póliza','<input id="f_poliza" autocomplete="off" value="'+esc(sg.poliza)+'">')+
    fld('','Teléfono de asistencia','<input id="f_tel" type="tel" autocomplete="off" value="'+esc(sg.telefono)+'">',1)+
    fld('','Observaciones','<input id="f_obs" value="'+esc(sg.obs)+'">',1);
@@ -658,7 +659,7 @@ function sheetCob(c){
   var sug=(COB_SUG[sg.tipo]||[]).filter(function(x){return usadas.indexOf(x)<0});
   return '<h2>'+(sus?(nuevo?'Añadir ventaja':'Editar ventaja'):(nuevo?'Añadir cobertura':'Editar cobertura'))+'</h2><p class="sub" style="margin:0 0 10px">'+esc(sg.nombre)+'</p><div class="fgrid">'+
    fld('',sus?'Qué incluye':'Cobertura','<input id="f_cob" list="cobsug" placeholder="'+(sus?'Ej. Sin anuncios':'Ej. Lunas')+'" autocomplete="off" value="'+esc(c.n)+'"><datalist id="cobsug">'+sug.map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist>',1)+
-   fld('',sus?'Detalle':'Detalle (límite, franquicia…)','<input id="f_cobd" placeholder="'+(sus?'Ej. 4 pantallas a la vez':'Ej. Sin franquicia, hasta 600 €')+'" autocomplete="off" value="'+esc(c.d)+'">',1)+'</div>'+
+   fld('',sus?'Detalle':'Detalle (límite, franquicia…)','<input id="f_cobd" placeholder="'+(sus?'Ej. 4 pantallas a la vez':'Ej. Sin deducible, hasta S/ 2,000')+'" autocomplete="off" value="'+esc(c.d)+'">',1)+'</div>'+
    '<div class="acts"><button class="btn" data-act="save-cob"'+(nuevo?'':' data-id="'+c.id+'"')+'>'+(nuevo?'Añadir':'Guardar')+'</button>'+(nuevo?'':'<button class="btn del" data-act="del-cob" data-id="'+c.id+'">Eliminar</button>')+'<button class="btn sec" data-act="close">Cancelar</button></div>';}
 function vConf(){
   var C=S.cfg;function ta(k,l){return '<label class="f">'+l+' (una por línea)<textarea data-cfg="'+k+'" style="min-height:120px">'+esc(C[k].join('\n'))+'</textarea></label>'}
@@ -669,7 +670,7 @@ function vConf(){
   '<div class="card"><h3>Datos</h3><div class="acts"><button class="btn sec" data-act="demo">Cargar datos de ejemplo</button><button class="btn del" data-act="wipe">Borrar todo</button></div></div>';}
 
 function vGuia(){
-  var g=[['Elegir mes','Usa las flechas o toca el mes de arriba. Todas las pantallas siguen ese mes. Por defecto se abre el mes actual.'],['Registrar un movimiento','Botón verde +. Rellena concepto, tipo, categoría e importe (positivo). La fecha es hoy, o el día 1 si estás viendo otro mes; puedes cambiarla.'],['Gastos fijos','En Más › Gastos fijos escribe una vez cada recibo recurrente. Se suma solo en cada mes entre Desde y Hasta, sin apuntarlo en Movimientos.'],['Cambiar un fijo','Pausar: Activo = No. Subida de precio: pon «Hasta» en el último mes con el importe antiguo y crea otro con el nuevo importe y «Desde» en el primer mes nuevo. Borrar: elimínalo.'],['Un recibo que varía','Si un mes la factura real es distinta (por ejemplo internet 31 € en vez de 30 €), toca ese gasto fijo en Movimientos, cambia el importe y guarda. Solo cambia ese mes; el gasto fijo sigue igual para los demás. Para cambiarlo todos los meses, usa «Cambiar el gasto fijo».'],['Presupuesto','Escribe el límite de cada categoría. El estado pasa a «Cerca del límite» al 80% y a «Excedido» al superarlo.'],['Viajes de trabajo','En Más › Viajes de trabajo crea un viaje (por ejemplo «Viaje a Barcelona») y entra en él para añadir cada gasto: café, tren, hotel… Se van sumando al total del viaje y cada uno cuenta como Gasto en Movimientos. Cuando te lo paguen, pulsa PAGADO: se anota un Ingreso «Reembolsos de trabajo» con lo cobrado.'],['Transferencias','Entre tus cuentas usa Tipo = Transferencia: no cuenta como gasto ni ingreso.']];
+  var g=[['Elegir mes','Usa las flechas o toca el mes de arriba. Todas las pantallas siguen ese mes. Por defecto se abre el mes actual.'],['Registrar un movimiento','Botón verde +. Rellena concepto, tipo, categoría e importe (positivo). La fecha es hoy, o el día 1 si estás viendo otro mes; puedes cambiarla.'],['Gastos fijos','En Más › Gastos fijos escribe una vez cada recibo recurrente. Se suma solo en cada mes entre Desde y Hasta, sin apuntarlo en Movimientos.'],['Cambiar un fijo','Pausar: Activo = No. Subida de precio: pon «Hasta» en el último mes con el importe antiguo y crea otro con el nuevo importe y «Desde» en el primer mes nuevo. Borrar: elimínalo.'],['Un recibo que varía','Si un mes la factura real es distinta (por ejemplo internet S/ 101 en vez de S/ 99), toca ese gasto fijo en Movimientos, cambia el importe y guarda. Solo cambia ese mes; el gasto fijo sigue igual para los demás. Para cambiarlo todos los meses, usa «Cambiar el gasto fijo».'],['Presupuesto','Escribe el límite de cada categoría. El estado pasa a «Cerca del límite» al 80% y a «Excedido» al superarlo.'],['Viajes de trabajo','En Más › Viajes de trabajo crea un viaje (por ejemplo «Viaje a Barcelona») y entra en él para añadir cada gasto: café, tren, hotel… Se van sumando al total del viaje y cada uno cuenta como Gasto en Movimientos. Cuando te lo paguen, pulsa PAGADO: se anota un Ingreso «Reembolsos de trabajo» con lo cobrado.'],['Transferencias','Entre tus cuentas usa Tipo = Transferencia: no cuenta como gasto ni ingreso.']];
   return '<div class="list">'+g.map(function(x,i){return '<div class="card" style="gap:4px"><b>'+x[0]+'</b><span class="sub" style="margin:0">'+x[1]+'</span></div>'}).join('')+'</div>';}
 
 /* ===== Formularios (hoja inferior) ===== */
@@ -687,7 +688,7 @@ function sheetMov(m){
    '<div class="fgrid">'+
    fld('','Concepto','<input id="f_concepto" value="'+esc(m.concepto)+'" autocomplete="off">',1)+
    fld('','Tipo','<select id="f_tipo">'+opts(tipos,m.tipo)+'</select>')+
-   fld('','Importe (€, positivo)','<input id="f_importe" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(m.importe)+'">')+
+   fld('','Importe (S/, positivo)','<input id="f_importe" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(m.importe)+'">')+
    fld('','Categoría','<select id="f_categoria">'+opts(cats,m.categoria,1)+'</select>',1)+
    '<label class="f full" id="wrapMeta"'+(m.tipo==='Ahorro'?'':' hidden')+'>Objetivo de ahorro (se suma a «Ahorrado actualmente»)<select id="f_meta"><option value="">Sin objetivo</option>'+S.metas.map(function(t){return '<option value="'+t.id+'"'+(t.id===m.meta?' selected':'')+'>'+esc(t.n)+'</option>'}).join('')+'</select></label>'+
    '<label class="f full" id="wrapDeuda"'+(deudaVisible(m.tipo,m.categoria)?'':' hidden')+'><span id="labDeuda">'+labDeuda(m.tipo)+'</span><select id="f_deuda" data-tp="'+esc(m.tipo)+'">'+optsDeuda(m.tipo,m.deuda)+'</select></label>'+
@@ -699,7 +700,7 @@ function sheetMov(m){
    '<div id="wrapTrab" style="display:contents"'+(m.trabajo==='Sí'?'':' hidden')+'>'+
    fld('','¿Reembolsable?','<select id="f_reemb">'+opts(['No','Sí'],m.reemb)+'</select>')+
    fld('','Viaje asociado','<input id="f_viaje" value="'+esc(m.viaje)+'">')+
-   fld('','Importe reembolsado (€)','<input id="f_reembolsado" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(m.reembolsado||'')+'">')+'</div>'+
+   fld('','Importe reembolsado (S/)','<input id="f_reembolsado" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(m.reembolsado||'')+'">')+'</div>'+
    fld('','Observaciones','<input id="f_obs" value="'+esc(m.obs)+'">',1)+'</div>'+
    '<div class="acts"><button class="btn" data-act="save-mov"'+(nuevo?'':' data-id="'+m.id+'"')+'>Guardar</button>'+(nuevo?'':'<button class="btn del" data-act="del-mov" data-id="'+m.id+'">Eliminar</button>')+'<button class="btn sec" data-act="close">Cancelar</button></div>'+
    (fx?'<button class="btn sec" data-act="edit-fijo" data-id="'+fx.id+'" style="width:100%;margin-top:8px">Cambiar el gasto fijo (todos los meses)</button>':'');}
@@ -711,11 +712,11 @@ function sheetFijo(f){
   return '<h2>'+(nuevo?'Nuevo gasto fijo':'Editar gasto fijo')+'</h2><div class="fgrid">'+
    fld('','Concepto','<input id="f_concepto" value="'+esc(f.concepto)+'">',1)+
    fld('','Tipo','<select id="f_tipo">'+opts(['Gasto','Ingreso','Ahorro'],f.tipo)+'</select>')+
-   fld('','Importe (€)','<input id="f_importe" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(f.importe)+'">')+
+   fld('','Importe (S/)','<input id="f_importe" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(f.importe)+'">')+
    fld('','Categoría','<select id="f_categoria">'+opts(cats,f.categoria,1)+'</select>',1)+
    fld('','Día del mes','<input id="f_dia" type="number" min="1" max="31" value="'+esc(f.dia)+'">')+
    fld('','Cuenta / método','<select id="f_cuenta">'+opts(S.cfg.cuentas,f.cuenta,1)+'</select>')+
-   fld('','Entidad bancaria','<input id="f_banco" list="bancos" placeholder="Ej. Sabadell, ING" autocomplete="off" value="'+esc(f.banco||'')+'"><datalist id="bancos">'+bancos().map(function(b){return '<option value="'+esc(b)+'">'}).join('')+'</datalist>')+
+   fld('','Entidad bancaria','<input id="f_banco" list="bancos" placeholder="Ej. BCP, Interbank" autocomplete="off" value="'+esc(f.banco||'')+'"><datalist id="bancos">'+bancos().map(function(b){return '<option value="'+esc(b)+'">'}).join('')+'</datalist>')+
    fld('','Desde (mes)','<input id="f_desde" type="month" value="'+esc(f.desde)+'">')+
    fld('','Hasta (mes)','<input id="f_hasta" type="month" value="'+esc(f.hasta)+'">')+
    fld('','¿Activo?','<select id="f_activo">'+opts(['Sí','No'],f.activo)+'</select>',1)+'</div>'+
@@ -728,11 +729,11 @@ function sheetViaje(v){
    (nuevo?'':'<p class="sub">Si eliminas el viaje se borran también sus gastos y su cobro de Movimientos.</p>')+
    '<div class="acts"><button class="btn" data-act="save-viaje"'+(nuevo?'':' data-id="'+v.id+'"')+'>'+(nuevo?'Crear viaje':'Guardar')+'</button>'+(nuevo?'':'<button class="btn del" data-act="del-viaje" data-id="'+v.id+'">Eliminar</button>')+'<button class="btn sec" data-act="close">Cancelar</button></div>';}
 function sheetGViaje(m){
-  var v=byId(S.viajes,ui.viaje),nuevo=!m;m=m||{concepto:'',importe:'',fecha:iso(today),categoria:'',cuenta:S.cfg.cuentas.indexOf('Tarjeta')>-1?'Tarjeta':(S.cfg.cuentas[0]||'')};
-  var sug=['Café','Desayuno','Comida','Cena','Tren','Taxi','Avión','Hotel','Parking','Gasolina','Peaje'];
+  var v=byId(S.viajes,ui.viaje),nuevo=!m;m=m||{concepto:'',importe:'',fecha:iso(today),categoria:'',cuenta:S.cfg.cuentas.indexOf('Tarjeta de crédito')>-1?'Tarjeta de crédito':(S.cfg.cuentas[0]||'')};
+  var sug=['Café','Desayuno','Almuerzo','Cena','Bus','Taxi','Vuelo','Hotel','Estacionamiento','Gasolina','Peaje'];
   return '<h2>'+(nuevo?'Añadir gasto':'Editar gasto')+'</h2><p class="sub" style="margin:0 0 10px">'+esc(v?v.nombre:'')+'</p><div class="fgrid">'+
    fld('','Concepto','<input id="f_gconcepto" list="gsug" placeholder="Café, tren, hotel…" autocomplete="off" value="'+esc(m.concepto)+'"><datalist id="gsug">'+sug.map(function(x){return '<option value="'+x+'">'}).join('')+'</datalist>',1)+
-   fld('','Importe (€)','<input id="f_importe" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(m.importe)+'">')+
+   fld('','Importe (S/)','<input id="f_importe" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(m.importe)+'">')+
    fld('','Fecha','<input id="f_fecha" type="date" value="'+esc(m.fecha)+'">')+
    fld('','Categoría','<select id="f_categoria">'+opts(S.cfg.catGasto,m.categoria,1)+'</select>')+
    fld('','Pagado con','<select id="f_cuenta">'+opts(S.cfg.cuentas,m.cuenta,1)+'</select>')+'</div>'+
@@ -740,7 +741,7 @@ function sheetGViaje(m){
 function sheetPago(v){
   var T=vTotal(v),cu=S.cfg.cuentas.indexOf('Cuenta principal')>-1?'Cuenta principal':(S.cfg.cuentas[0]||'');
   return '<h2>Marcar como pagado</h2><p class="sub" style="margin:0 0 10px">Se anotará en Movimientos un <b>Ingreso</b> de «'+esc(catReemb())+'» por lo que te han pagado del viaje «'+esc(v.nombre)+'».</p><div class="fgrid">'+
-   fld('','Importe cobrado (€)','<input id="f_importe" type="number" inputmode="decimal" step="0.01" min="0" value="'+T+'">')+
+   fld('','Importe cobrado (S/)','<input id="f_importe" type="number" inputmode="decimal" step="0.01" min="0" value="'+T+'">')+
    fld('','Fecha del cobro','<input id="f_fecha" type="date" value="'+iso(today)+'">')+
    fld('','Cuenta donde lo recibes','<select id="f_cuenta">'+opts(S.cfg.cuentas,cu,1)+'</select>',1)+'</div>'+
    '<div class="acts"><button class="btn green" data-act="do-pay" data-id="'+v.id+'">Confirmar PAGADO</button><button class="btn sec" data-act="close">Cancelar</button></div>';}
@@ -776,7 +777,7 @@ function g(id){var e=document.getElementById(id);return e?e.value:''}
 /* ===== Acciones ===== */
 function byId(arr,id){return arr.filter(function(x){return x.id===id})[0]}
 var armed=null;
-function deudaVisible(tipo,cat){return (tipo==='Ingreso'&&cat!=='Nómina')||(tipo==='Gasto'&&S.deudas.some(esDebo))}
+function deudaVisible(tipo,cat){return (tipo==='Ingreso'&&cat!=='Sueldo')||(tipo==='Gasto'&&S.deudas.some(esDebo))}
 function labDeuda(tipo){return tipo==='Gasto'?'Deuda que pagas (lo que tú debes)':'Deuda que amortiza (cuenta como ingreso)'}
 function optsDeuda(tipo,sel){var db=tipo==='Gasto';return '<option value="">Ninguna</option>'+S.deudas.filter(function(t){return esDebo(t)===db}).map(function(t){return '<option value="'+t.id+'"'+(t.id===sel?' selected':'')+'>'+esc(t.deudor+(t.concepto?' · '+t.concepto:''))+'</option>'}).join('')}
 function visDeuda(){var w=document.getElementById('wrapDeuda');if(!w)return;var tp=g('f_tipo');w.hidden=!deudaVisible(tp,g('f_categoria'));
