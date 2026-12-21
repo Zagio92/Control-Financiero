@@ -1,6 +1,6 @@
 # FinanzApp · Control Financiero
 
-App personal de control financiero: movimientos, gastos fijos, presupuesto, ahorro y deudas.
+App personal de control financiero: movimientos, nómina, cierre de mes, gastos fijos con avisos de cobro, presupuesto, ahorro y deudas.
 
 Es una aplicación web instalable (PWA): funciona en el navegador del móvil, se puede añadir a la pantalla de inicio y se usa sin conexión. Los datos se guardan solo en el dispositivo; este repositorio contiene únicamente el código.
 
@@ -31,6 +31,13 @@ Sube el nuevo `index.html` (o haz commit del cambio en `main`). La próxima vez 
 
 Si cambias la lista de archivos que se guardan sin conexión, sube también el número de `CACHE` en `sw.js` (por ejemplo `finanzas-v2`) para que se borre la copia antigua.
 
+## Mes contable y cierres
+
+- Cada movimiento cuenta en el mes de su fecha, salvo que tenga `mc` (`AAAA-MM`), el mes contable asignado a mano o al registrar la nómina.
+- `ciclos['AAAA-MM']` guarda el cierre del mes y, en `hist`, las versiones anteriores si se reabre o se cambia la nómina.
+- El reparto del sobrante son movimientos de tipo Transferencia con `cierre` y `destino`: no suman como gasto ni como ingreso.
+- Las copias de seguridad antiguas se pueden restaurar: los campos nuevos se añaden solos.
+
 ## Importante con los datos
 
 - Se guardan en el navegador de cada dispositivo, asociados a la dirección web. **No cambies el nombre del repositorio ni del usuario** una vez que empieces a usarla: la dirección cambiaría y la app se abriría vacía.
@@ -47,6 +54,10 @@ Cada vez que se sube a `main` un cambio de la app (web o `android/`), GitHub Act
 2. Lo publica como Release `vN` con el archivo `finanzapp.apk`.
 
 La app del móvil consulta la última Release al abrirse (como mucho cada 6 horas) y, si hay una versión mayor, ofrece **Actualizar**: la descarga y abre el instalador de Android. También se puede comprobar a mano en *Más › Configuración › App Android*. Los datos no se tocan al actualizar.
+
+### Avisos de cobro
+
+La web calcula los avisos de los próximos 12 meses y se los pasa a la app (`Avisos.kt`), que programa una alarma para el siguiente. Se reprograman al abrir la app, al reiniciar el móvil, al actualizar y al cambiar la hora. La alarma es inexacta, así que la notificación puede llegar algo después de la hora elegida; a cambio no hace falta el permiso especial de alarmas exactas. En la versión web solo hay aviso dentro de la app.
 
 ### Firma
 

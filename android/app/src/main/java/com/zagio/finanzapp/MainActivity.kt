@@ -1,8 +1,10 @@
 package com.zagio.finanzapp
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -59,6 +61,11 @@ class MainActivity : ComponentActivity() {
             } else null
             fileChooserCallback?.onReceiveValue(uris)
             fileChooserCallback = null
+        }
+
+    private val permisoAvisosLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            webView.evaluateJavascript("window.FinanzApp&&FinanzApp.permiso($ok)", null)
         }
 
     private val currentVersionCode: Long
@@ -150,6 +157,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Si la app llevaba días en segundo plano, la web actualiza el día y los avisos
+        webView.evaluateJavascript("window.FinanzApp&&FinanzApp.vuelve()", null)
         // Vuelve de los ajustes de "instalar apps desconocidas": continuar con la actualización
         pendingRelease?.let { rel ->
             if (canInstall()) { pendingRelease = null; downloadAndInstall(rel); return }
@@ -160,13 +169,46 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Lo que la web puede pedir a la app: versión instalada y buscar actualizaciones. */
+    /** Lo que la web puede pedir a la app: versión, buscar actualizaciones y avisos de cobro. */
     inner class Bridge {
         @JavascriptInterface
         fun version(): String = currentVersionName
 
         @JavascriptInterface
         fun checkUpdates() = runOnUiThread { checkForUpdates(manual = true) }
+
+        @JavascriptInterface
+        fun programarAvisos(json: String) = Avisos.guardar(applicationContext, json)
+
+        @JavascriptInterface
+        fun avisosPermitidos(): Boolean = Avisos.permitidos(applicationContext)
+
+        @JavascriptInterface
+        fun pedirPermisoAvisos(abrirAjustes: Boolean) = runOnUiThread { pedirPermisoNotificaciones(abrirAjustes) }
+    }
+
+    /** Android 13+ pide el permiso; si ya se negó y [abrirAjustes], lleva a los ajustes de notificaciones. */
+    private fun pedirPermisoNotificaciones(abrirAjustes: Boolean) {
+        if (Avisos.permitidos(this)) return
+        val prefs = getSharedPreferences("avisos", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val permiso = Manifest.permission.POST_NOTIFICATIONS
+            val concedido = checkSelfPermission(permiso) == PackageManager.PERMISSION_GRANTED
+            if (!concedido && (!prefs.getBoolean("pedido", false) || shouldShowRequestPermissionRationale(permiso))) {
+                prefs.edit().putBoolean("pedido", true).apply()
+                permisoAvisosLauncher.launch(permiso)
+                return
+            }
+        }
+        if (!abrirAjustes) return
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            toast("Permite las notificaciones de FinanzApp en los ajustes de Android")
+        }
     }
 
     private fun checkForUpdates(manual: Boolean) {
