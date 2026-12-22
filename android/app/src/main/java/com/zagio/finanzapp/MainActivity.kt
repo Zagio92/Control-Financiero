@@ -91,9 +91,15 @@ class MainActivity : ComponentActivity() {
         Fallos.instalar(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val fallo = Fallos.recoger(this)
-        modoSeguro = fallo != null
+        // Antes de cargar la web: si la app se cerró de forma anómala, se enseña el motivo
+        // y se deja elegir cómo abrir. Así se puede copiar aunque la web vuelva a cerrarla.
+        val informe = listOfNotNull(Fallos.recoger(this), Salidas.informe(this)).joinToString("\n\n")
+        if (informe.isEmpty()) iniciarWeb(savedInstanceState)
+        else mostrarFallo(informe) { seguro -> modoSeguro = seguro; iniciarWeb(savedInstanceState) }
+    }
 
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun iniciarWeb(savedInstanceState: Bundle?) {
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
@@ -174,7 +180,6 @@ class MainActivity : ComponentActivity() {
         setContentView(webView)
         // Si no se puede recuperar la pantalla anterior, se carga la app desde el principio
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) webView.loadUrl(APP_URL)
-        if (fallo != null) mostrarFallo(fallo)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -231,18 +236,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Enseña qué hizo cerrarse la app la última vez, para poder copiarlo y enviarlo. */
-    private fun mostrarFallo(txt: String) {
+    /** Enseña por qué se cerró la app, para copiarlo y enviarlo, y luego abre la web (en modo seguro o normal). */
+    private fun mostrarFallo(txt: String, abrir: (Boolean) -> Unit) {
         AlertDialog.Builder(this)
-            .setTitle("FinanzApp tuvo un error la última vez")
-            .setMessage("Tus datos están a salvo. Los avisos de cobro quedan en pausa hasta que vuelvas a abrir la app. " +
-                "Copia este informe y envíalo para poder arreglarlo:\n\n" + txt.take(1500))
+            .setTitle("FinanzApp se cerró la última vez")
+            .setMessage("Tus datos están a salvo. Pulsa «Copiar informe» y pégalo en el chat para poder arreglarlo.\n\n" + txt.take(1200))
+            .setCancelable(false)
             .setPositiveButton("Copiar informe") { _, _ ->
-                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("Error de FinanzApp", txt))
-                toast("Informe copiado")
+                try {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("Error de FinanzApp", txt))
+                    toast("Informe copiado. Abriendo sin avisos de cobro")
+                } catch (e: Throwable) {}
+                abrir(true)
             }
-            .setNegativeButton("Cerrar", null)
+            .setNegativeButton("Abrir normal") { _, _ -> abrir(false) }
             .show()
     }
 
