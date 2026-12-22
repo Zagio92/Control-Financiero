@@ -586,7 +586,7 @@ function avisosCard(){var A=S.avisos,gs=S.fijos.filter(function(f){return f.tipo
    (A.on?(n&&nativo('programarAvisos')?'<label class="f">Hora de la notificación<select id="avHora">'+h+'</select></label>':'')+
      (n<gs.length?'<button class="btn sec" data-act="avisos-todos">Activar el aviso en todos</button>':'')+
      (n&&permisoAvisos()===false?'<div class="status warn">Android tiene bloqueadas las notificaciones de FinanzApp. Solo verás los avisos al abrir la app.</div><button class="btn" data-act="avisos-permiso">Permitir notificaciones</button>':'')+
-     (!nativo('programarAvisos')?'<p class="sub" style="margin:0">En la versión web los avisos salen en Inicio al abrirla. Las notificaciones del móvil necesitan la app Android.</p>':''):'')+'</div>'}
+     (!nativo('programarAvisos')?'<p class="sub" style="margin:0">'+(window.Android?'Por ahora los avisos salen en Inicio al abrir la app. Las notificaciones del móvil están desactivadas temporalmente.':'En la versión web los avisos salen en Inicio al abrirla. Las notificaciones del móvil necesitan la app Android.')+'</p>':''):'')+'</div>'}
 function vCierres(){
   var h=hoyK(),L=[],ks={},dest={ahorro:0,inv:0,otro:0};S.movs.forEach(function(m){ks[mesDe(m)]=1;if(m.cierre&&m.destino in dest)dest[m.destino]+=num(m.importe)});Object.keys(S.ciclos).forEach(function(k){ks[k]=1});ks[h]=1;
   var p=cierrePendiente();if(p)ks[p]=1;
