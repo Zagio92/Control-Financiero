@@ -40,21 +40,28 @@ object Avisos {
             .putString("lista", json)
             .putLong("desde", System.currentTimeMillis())
             .apply()
-        programar(ctx)
+        try { programar(ctx) } catch (e: Throwable) { Fallos.guardar(ctx, "Programar avisos", e, cerrado = false) }
     }
 
     /** Muestra los avisos cuya hora ya llegó (los de hace más de un día se descartan) y programa el siguiente. */
-    fun revisar(ctx: Context) {
+    fun revisar(ctx: Context) = try { revisarYa(ctx) } catch (e: Throwable) {
+        Fallos.guardar(ctx, "Revisar avisos", e, cerrado = false)
+    }
+
+    private fun revisarYa(ctx: Context) {
         val ahora = System.currentTimeMillis()
         val desde = prefs(ctx).getLong("desde", ahora)
         leer(ctx).filter { it.cuando in (desde + 1)..ahora && ahora - it.cuando < DIA_MS }
-            .forEach { mostrar(ctx, it) }
+            .forEach { try { mostrar(ctx, it) } catch (e: Throwable) { Fallos.guardar(ctx, "Mostrar aviso", e, cerrado = false) } }
         prefs(ctx).edit().putLong("desde", ahora).apply()
         programar(ctx)
     }
 
-    fun permitidos(ctx: Context): Boolean =
+    fun permitidos(ctx: Context): Boolean = try {
         NotificationManagerCompat.from(ctx).areNotificationsEnabled() && tienePermiso(ctx)
+    } catch (e: Throwable) {
+        true // si no se puede saber, no se molesta con el aviso de permiso
+    }
 
     private fun tienePermiso(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

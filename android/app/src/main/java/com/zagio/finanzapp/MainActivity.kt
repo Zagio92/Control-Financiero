@@ -3,15 +3,20 @@ package com.zagio.finanzapp
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -40,6 +45,9 @@ class MainActivity : ComponentActivity() {
         private const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L // comprobar como mucho cada 6 h
         private const val PREFS = "updates"
 
+        // Si el motor web se cae dos veces seguidas en poco tiempo, no se reintenta en bucle
+        private var ultimaCaida = 0L
+
         // Botón atrás: cierra la hoja abierta o vuelve a la pantalla anterior de la web.
         private const val BACK_JS = "(function(){if(document.querySelector('.scrim')){document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return 1}" +
             "var b=document.querySelector('.ibtn');if(b){b.click();return 1}" +
@@ -50,6 +58,10 @@ class MainActivity : ComponentActivity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var updateDialogShown = false
     private var pendingRelease: Updater.Release? = null
+
+    // Modo seguro: la última vez la app se cerró por un error, así que este arranque no toca los avisos
+    private var modoSeguro = false
+    private var webCaido = false
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -76,8 +88,11 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
+        Fallos.instalar(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val fallo = Fallos.recoger(this)
+        modoSeguro = fallo != null
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -106,6 +121,25 @@ class MainActivity : ComponentActivity() {
                     view: WebView,
                     request: WebResourceRequest
                 ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+
+                // Si el motor web se cae (falta de memoria, fallo de WebView), se reinicia la pantalla
+                // en vez de dejar que Android cierre la app entera
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    val crash = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) detail.didCrash() else true
+                    Fallos.guardar(this@MainActivity,
+                        if (crash) "El motor web (WebView) falló" else "Android cerró el motor web por falta de memoria", null)
+                    webCaido = true
+                    (view.parent as? ViewGroup)?.removeView(view)
+                    val ahora = SystemClock.elapsedRealtime()
+                    if (ahora - ultimaCaida < 30_000) {
+                        toast("FinanzApp no puede abrirse ahora. Prueba otra vez en un momento.")
+                        finish()
+                    } else {
+                        ultimaCaida = ahora
+                        recreate()
+                    }
+                    return true
+                }
 
                 // Enlaces externos (teléfono, webs...) se abren con la app que corresponda
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -138,8 +172,9 @@ class MainActivity : ComponentActivity() {
             addJavascriptInterface(Bridge(), "Android")
         }
         setContentView(webView)
-        if (savedInstanceState != null) webView.restoreState(savedInstanceState)
-        else webView.loadUrl(APP_URL)
+        // Si no se puede recuperar la pantalla anterior, se carga la app desde el principio
+        if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) webView.loadUrl(APP_URL)
+        if (fallo != null) mostrarFallo(fallo)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -152,13 +187,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        webView.saveState(outState)
+        if (::webView.isInitialized && !webCaido) {
+            try { webView.saveState(outState) } catch (e: Throwable) {}
+        }
     }
 
     override fun onResume() {
         super.onResume()
         // Si la app llevaba días en segundo plano, la web actualiza el día y los avisos
-        webView.evaluateJavascript("window.FinanzApp&&FinanzApp.vuelve()", null)
+        if (::webView.isInitialized) webView.evaluateJavascript("window.FinanzApp&&FinanzApp.vuelve()", null)
         // Vuelve de los ajustes de "instalar apps desconocidas": continuar con la actualización
         pendingRelease?.let { rel ->
             if (canInstall()) { pendingRelease = null; downloadAndInstall(rel); return }
@@ -171,20 +208,42 @@ class MainActivity : ComponentActivity() {
 
     /** Lo que la web puede pedir a la app: versión, buscar actualizaciones y avisos de cobro. */
     inner class Bridge {
+        // Estos métodos los llama la web desde otro hilo: un error aquí cerraría la app entera,
+        // así que ninguno deja escapar una excepción.
         @JavascriptInterface
-        fun version(): String = currentVersionName
+        fun version(): String = try { currentVersionName } catch (e: Throwable) { "?" }
 
         @JavascriptInterface
         fun checkUpdates() = runOnUiThread { checkForUpdates(manual = true) }
 
         @JavascriptInterface
-        fun programarAvisos(json: String) = Avisos.guardar(applicationContext, json)
+        fun programarAvisos(json: String?) {
+            if (modoSeguro || json == null) return
+            try { Avisos.guardar(applicationContext, json) } catch (e: Throwable) { Fallos.guardar(applicationContext, "Guardar avisos", e, cerrado = false) }
+        }
 
         @JavascriptInterface
-        fun avisosPermitidos(): Boolean = Avisos.permitidos(applicationContext)
+        fun avisosPermitidos(): Boolean = modoSeguro || Avisos.permitidos(applicationContext)
 
         @JavascriptInterface
-        fun pedirPermisoAvisos(abrirAjustes: Boolean) = runOnUiThread { pedirPermisoNotificaciones(abrirAjustes) }
+        fun pedirPermisoAvisos(abrirAjustes: Boolean) = runOnUiThread {
+            try { pedirPermisoNotificaciones(abrirAjustes) } catch (e: Throwable) { Fallos.guardar(applicationContext, "Pedir permiso", e, cerrado = false) }
+        }
+    }
+
+    /** Enseña qué hizo cerrarse la app la última vez, para poder copiarlo y enviarlo. */
+    private fun mostrarFallo(txt: String) {
+        AlertDialog.Builder(this)
+            .setTitle("FinanzApp tuvo un error la última vez")
+            .setMessage("Tus datos están a salvo. Los avisos de cobro quedan en pausa hasta que vuelvas a abrir la app. " +
+                "Copia este informe y envíalo para poder arreglarlo:\n\n" + txt.take(1500))
+            .setPositiveButton("Copiar informe") { _, _ ->
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("Error de FinanzApp", txt))
+                toast("Informe copiado")
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
     }
 
     /** Android 13+ pide el permiso; si ya se negó y [abrirAjustes], lleva a los ajustes de notificaciones. */
